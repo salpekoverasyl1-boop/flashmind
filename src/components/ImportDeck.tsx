@@ -1,11 +1,9 @@
 "use client";
 
 import { useRef, useState, type ChangeEvent } from "react";
-import { parseDeckFile } from "@/lib/validation";
+import { parseDeckFile, validateImportFileSize } from "@/lib/validation";
 import type { CardDraft } from "@/lib/types";
 import { FieldError } from "./ui";
-
-const MAX_FILE_BYTES = 1_000_000;
 
 /** Импорт колоды из JSON-файла с проверкой формата. */
 export function ImportDeck({ onImport }: { onImport: (name: string, cards: CardDraft[]) => void }) {
@@ -18,7 +16,8 @@ export function ImportDeck({ onImport }: { onImport: (name: string, cards: CardD
     e.target.value = "";
     setDone(null);
     if (!file) return;
-    if (file.size > MAX_FILE_BYTES) return setError("Файл больше 1 МБ — это не похоже на колоду.");
+    const sizeCheck = validateImportFileSize(file.size);
+    if (!sizeCheck.ok) return setError(sizeCheck.error);
     const result = parseDeckFile(await file.text());
     if (!result.ok) return setError(result.error);
     setError(null);

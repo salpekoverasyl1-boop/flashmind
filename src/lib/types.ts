@@ -25,6 +25,28 @@ export interface CardDraft {
   back: string;
 }
 
+/** Формат файла экспорта/импорта колоды (без прогресса изучения). */
+export interface DeckFile {
+  app: "flashmind";
+  version: 1;
+  name: string;
+  cards: CardDraft[];
+}
+
+export interface DeckStats {
+  total: number;
+  due: number;
+  learned: number;
+  byBox: Record<Box, number>;
+  accuracy: number | null;
+}
+
+/** Ответ /api/generate: карточки и кто их составил. */
+export interface GenerateResponse {
+  cards: CardDraft[];
+  source: "ai" | "local";
+}
+
 export type ValidationResult<T> =
   | { ok: true; value: T }
   | { ok: false; error: string };

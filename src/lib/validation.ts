@@ -1,5 +1,5 @@
 import { z } from "zod";
-import type { CardDraft, ValidationResult } from "./types";
+import type { CardDraft, DeckFile, ValidationResult } from "./types";
 
 export const LIMITS = {
   deckName: 60,
@@ -8,6 +8,7 @@ export const LIMITS = {
   sourceTextMax: 8000,
   cardsMin: 1,
   cardsMax: 20,
+  importFileBytes: 5_000_000,
 } as const;
 
 /** Проверяет название колоды: не пустое и не длиннее лимита. */
@@ -65,10 +66,16 @@ export const deckFileSchema = z.object({
   app: z.literal("flashmind"),
   version: z.literal(1),
   name: z.string().trim().min(1).max(LIMITS.deckName),
-  cards: z.array(cardDraftSchema).min(1).max(500),
+  cards: z.array(cardDraftSchema).min(1),
 });
 
-export type DeckFile = z.infer<typeof deckFileSchema>;
+/** Проверяет размер импортируемого файла до чтения. */
+export function validateImportFileSize(bytes: number): ValidationResult<number> {
+  if (bytes > LIMITS.importFileBytes) {
+    return { ok: false, error: "Файл больше 5 МБ — это не похоже на колоду FlashMind." };
+  }
+  return { ok: true, value: bytes };
+}
 
 /** Разбирает и проверяет содержимое JSON-файла колоды. */
 export function parseDeckFile(text: string): ValidationResult<DeckFile> {

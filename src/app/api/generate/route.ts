@@ -2,14 +2,9 @@ import { generateText, Output } from "ai";
 import { z } from "zod";
 import { generateCardsLocally } from "@/lib/fallbackGenerator";
 import { cardDraftSchema, validateCardCount, validateSourceText } from "@/lib/validation";
-import type { CardDraft } from "@/lib/types";
+import type { CardDraft, GenerateResponse } from "@/lib/types";
 
 const MODEL = process.env.AI_MODEL ?? "anthropic/claude-haiku-5.5";
-
-export interface GenerateResponse {
-  cards: CardDraft[];
-  source: "ai" | "local";
-}
 
 function badRequest(error: string) {
   return Response.json({ error }, { status: 400 });

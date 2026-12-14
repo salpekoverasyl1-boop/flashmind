@@ -3,7 +3,7 @@
 import { useState, type FormEvent } from "react";
 import { deckStats } from "@/lib/leitner";
 import { validateDeckName } from "@/lib/validation";
-import type { Deck } from "@/lib/types";
+import type { CardDraft, Deck } from "@/lib/types";
 import { Button, FieldError, inputClass } from "./ui";
 import { ImportDeck } from "./ImportDeck";
 
@@ -12,7 +12,7 @@ interface Props {
   selectedId: string | null;
   onSelect: (id: string) => void;
   onCreate: (name: string) => void;
-  onImport: (name: string, cards: { front: string; back: string }[]) => void;
+  onImport: (name: string, cards: CardDraft[]) => void;
 }
 
 /** Список колод в виде разделителей картотеки + форма новой колоды. */

@@ -1,4 +1,4 @@
-import type { Box, Card, CardDraft, Deck } from "./types";
+import type { Box, Card, CardDraft, Deck, DeckStats } from "./types";
 
 const DAY = 24 * 60 * 60 * 1000;
 
@@ -33,14 +33,6 @@ export function dueCards(deck: Deck, now = Date.now()): Card[] {
   return deck.cards
     .filter((c) => c.dueAt <= now)
     .sort((a, b) => a.box - b.box || a.dueAt - b.dueAt);
-}
-
-export interface DeckStats {
-  total: number;
-  due: number;
-  learned: number;
-  byBox: Record<Box, number>;
-  accuracy: number | null;
 }
 
 export function deckStats(deck: Deck, now = Date.now()): DeckStats {
