@@ -87,7 +87,7 @@ export function StudySession({ deck, onAnswer }: Props) {
         className="flip-scene w-full max-w-xl text-left"
         aria-label={flipped ? "Показать вопрос" : "Показать ответ"}
       >
-        <div className="flip-inner relative h-72" data-flipped={flipped}>
+        <div key={card.id} className="flip-inner relative h-72" data-flipped={flipped}>
           <CardFace label="Вопрос" text={card.front} hidden={flipped} />
           <CardFace label="Ответ" text={card.back} hidden={!flipped} back />
         </div>
