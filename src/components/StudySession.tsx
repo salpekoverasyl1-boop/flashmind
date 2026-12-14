@@ -78,7 +78,7 @@ export function StudySession({ deck, onAnswer }: Props) {
   return (
     <div className="flex flex-col items-center gap-6">
       <p className="self-stretch text-sm text-graphite">
-        Осталось {queue.length} · коробка {card.box}
+        Осталось карточек: {queue.length}. Сейчас из коробки {card.box}.
       </p>
 
       <button

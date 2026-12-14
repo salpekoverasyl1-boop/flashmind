@@ -14,7 +14,7 @@ export default function Home() {
   const selected = decks.find((d) => d.id === selectedId) ?? decks[0] ?? null;
 
   return (
-    <div className="mx-auto grid min-h-screen max-w-6xl gap-10 px-5 py-8 md:grid-cols-[17rem_1fr] md:px-8 md:py-12">
+    <div className="mx-auto grid min-h-screen max-w-6xl gap-8 px-5 py-8 md:gap-10 md:grid-cols-[17rem_1fr] md:px-8 md:py-12">
       <DeckSidebar
         decks={decks}
         selectedId={selected?.id ?? null}
