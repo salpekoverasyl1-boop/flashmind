@@ -19,8 +19,11 @@ function downloadDeck(deck: Deck) {
   const link = document.createElement("a");
   link.href = url;
   link.download = deckFileName(deck.name);
+  document.body.appendChild(link);
   link.click();
-  URL.revokeObjectURL(url);
+  link.remove();
+  // Освобождаем ссылку позже, чтобы браузер успел начать скачивание.
+  setTimeout(() => URL.revokeObjectURL(url), 1000);
 }
 
 /** Заголовок колоды: переименование, экспорт, сброс прогресса, удаление с подтверждением. */
