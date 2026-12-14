@@ -1,4 +1,4 @@
-import { loadDecks, saveDecks } from "./storage";
+import { STORAGE_KEY, loadDecks, saveDecks } from "./storage";
 import type { Deck } from "./types";
 
 /**
@@ -9,9 +9,24 @@ const EMPTY: Deck[] = [];
 let decks: Deck[] | null = null;
 const listeners = new Set<() => void>();
 
+function notify() {
+  listeners.forEach((l) => l());
+}
+
+/** Изменения из другой вкладки: перечитываем localStorage, чтобы не затереть их старыми данными. */
+function handleStorage(e: StorageEvent) {
+  if (e.key !== STORAGE_KEY) return;
+  decks = loadDecks();
+  notify();
+}
+
 export function subscribe(listener: () => void): () => void {
+  if (listeners.size === 0 && typeof window !== "undefined") window.addEventListener("storage", handleStorage);
   listeners.add(listener);
-  return () => listeners.delete(listener);
+  return () => {
+    listeners.delete(listener);
+    if (listeners.size === 0 && typeof window !== "undefined") window.removeEventListener("storage", handleStorage);
+  };
 }
 
 export function getSnapshot(): Deck[] {
@@ -26,5 +41,5 @@ export function getServerSnapshot(): Deck[] {
 export function setDecks(update: (current: Deck[]) => Deck[]): void {
   decks = update(getSnapshot());
   saveDecks(decks);
-  listeners.forEach((l) => l());
+  notify();
 }

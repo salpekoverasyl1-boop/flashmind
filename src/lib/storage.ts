@@ -1,35 +1,66 @@
 import { z } from "zod";
 import type { Deck } from "./types";
 
-const STORAGE_KEY = "flashmind.decks.v1";
+export const STORAGE_KEY = "flashmind.decks.v1";
+const BACKUP_KEY = `${STORAGE_KEY}.backup`;
 
-const storedDecksSchema = z.array(
-  z.object({
-    id: z.string(),
-    name: z.string(),
-    createdAt: z.number(),
-    cards: z.array(
-      z.object({
-        id: z.string(),
-        front: z.string(),
-        back: z.string(),
-        box: z.union([z.literal(1), z.literal(2), z.literal(3), z.literal(4), z.literal(5)]),
-        dueAt: z.number(),
-        reviews: z.number(),
-        correct: z.number(),
-      }),
-    ),
-  }),
-);
+const cardSchema = z.object({
+  id: z.string(),
+  front: z.string(),
+  back: z.string(),
+  box: z.union([z.literal(1), z.literal(2), z.literal(3), z.literal(4), z.literal(5)]),
+  dueAt: z.number(),
+  reviews: z.number(),
+  correct: z.number(),
+});
 
-/** Читает колоды из localStorage. Повреждённые данные игнорируются. */
+const deckSchema = z.object({
+  id: z.string(),
+  name: z.string(),
+  createdAt: z.number(),
+  cards: z.array(z.unknown()),
+});
+
+/**
+ * Разбирает сохранённые данные. Повреждённая карточка или колода отбрасывается
+ * по отдельности, чтобы одна ошибка не стёрла все колоды пользователя.
+ */
+export function parseStoredDecks(raw: string): { decks: Deck[]; damaged: boolean } {
+  let data: unknown;
+  try {
+    data = JSON.parse(raw);
+  } catch {
+    return { decks: [], damaged: true };
+  }
+  if (!Array.isArray(data)) return { decks: [], damaged: true };
+
+  let damaged = false;
+  const decks: Deck[] = [];
+  for (const item of data) {
+    const deck = deckSchema.safeParse(item);
+    if (!deck.success) {
+      damaged = true;
+      continue;
+    }
+    const cards = deck.data.cards.flatMap((c) => {
+      const card = cardSchema.safeParse(c);
+      if (!card.success) damaged = true;
+      return card.success ? [card.data] : [];
+    });
+    decks.push({ ...deck.data, cards });
+  }
+  return { decks, damaged };
+}
+
+/** Читает колоды из localStorage. Если данные повреждены, исходник сохраняется в резервную копию. */
 export function loadDecks(): Deck[] {
   if (typeof window === "undefined") return [];
   try {
     const raw = window.localStorage.getItem(STORAGE_KEY);
     if (!raw) return [];
-    const parsed = storedDecksSchema.safeParse(JSON.parse(raw));
-    return parsed.success ? parsed.data : [];
+    const { decks, damaged } = parseStoredDecks(raw);
+    if (damaged) window.localStorage.setItem(BACKUP_KEY, raw);
+    return decks;
   } catch {
     return [];
   }
