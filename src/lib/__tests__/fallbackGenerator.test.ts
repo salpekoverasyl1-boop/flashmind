@@ -22,3 +22,10 @@ describe("generateCardsLocally", () => {
     expect(cards[0].front.startsWith("Закончите мысль")).toBe(true);
   });
 });
+
+describe("generateCardsLocally duplicates", () => {
+  it("does not create sentence cards from definition lines", () => {
+    const text = "Митохондрия — органоид, который вырабатывает энергию клетки.\nЯдро — хранит генетическую информацию клетки.";
+    expect(generateCardsLocally(text, 10)).toHaveLength(2);
+  });
+});
