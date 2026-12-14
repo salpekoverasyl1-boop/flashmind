@@ -2,7 +2,7 @@
 
 import { useState, type FormEvent } from "react";
 import { LIMITS, validateCardCount, validateSourceText } from "@/lib/validation";
-import type { CardDraft } from "@/lib/types";
+import type { CardDraft, GenerateResponse } from "@/lib/types";
 import { Button, FieldError, Notice, inputClass } from "./ui";
 
 type Status =
@@ -25,18 +25,24 @@ export function GeneratePanel({ onAccept }: { onAccept: (cards: CardDraft[]) => 
     if (!countCheck.ok) return setStatus({ kind: "error", message: countCheck.error });
 
     setStatus({ kind: "loading" });
+    let res: Response;
     try {
-      const res = await fetch("/api/generate", {
+      res = await fetch("/api/generate", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ text: textCheck.value, count: countCheck.value }),
       });
-      const data = await res.json();
-      if (!res.ok) return setStatus({ kind: "error", message: data.error ?? "Сервер вернул ошибку." });
-      setStatus({ kind: "preview", cards: data.cards, source: data.source });
     } catch {
-      setStatus({ kind: "error", message: "Нет связи с сервером. Проверьте интернет и попробуйте ещё раз." });
+      return setStatus({ kind: "error", message: "Нет связи с сервером. Проверьте интернет и попробуйте ещё раз." });
     }
+    // Сервер может вернуть не-JSON (например, страницу таймаута) — это ошибка сервера, а не сети.
+    const data: (GenerateResponse & { error?: string }) | null = res.headers.get("content-type")?.includes("application/json")
+      ? await res.json().catch(() => null)
+      : null;
+    if (!res.ok || !data || !Array.isArray(data.cards)) {
+      return setStatus({ kind: "error", message: data?.error ?? `Сервер не смог составить карточки (код ${res.status}). Попробуйте ещё раз через минуту.` });
+    }
+    setStatus({ kind: "preview", cards: data.cards, source: data.source });
   }
 
   function removeFromPreview(index: number) {
