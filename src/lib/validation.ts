@@ -1,0 +1,88 @@
+import { z } from "zod";
+import type { CardDraft, ValidationResult } from "./types";
+
+export const LIMITS = {
+  deckName: 60,
+  cardSide: 300,
+  sourceTextMin: 40,
+  sourceTextMax: 8000,
+  cardsMin: 1,
+  cardsMax: 20,
+} as const;
+
+/** Проверяет название колоды: не пустое и не длиннее лимита. */
+export function validateDeckName(raw: string): ValidationResult<string> {
+  const name = raw.trim();
+  if (!name) return { ok: false, error: "Введите название колоды." };
+  if (name.length > LIMITS.deckName) {
+    return { ok: false, error: `Название длиннее ${LIMITS.deckName} символов.` };
+  }
+  return { ok: true, value: name };
+}
+
+/** Проверяет обе стороны карточки. */
+export function validateCardDraft(front: string, back: string): ValidationResult<CardDraft> {
+  const f = front.trim();
+  const b = back.trim();
+  if (!f && !b) return { ok: false, error: "Заполните вопрос и ответ." };
+  if (!f) return { ok: false, error: "Заполните вопрос." };
+  if (!b) return { ok: false, error: "Заполните ответ." };
+  if (f.length > LIMITS.cardSide || b.length > LIMITS.cardSide) {
+    return { ok: false, error: `Каждая сторона карточки — до ${LIMITS.cardSide} символов.` };
+  }
+  return { ok: true, value: { front: f, back: b } };
+}
+
+/** Проверяет текст конспекта для генерации. */
+export function validateSourceText(raw: string): ValidationResult<string> {
+  const text = raw.trim();
+  if (!text) return { ok: false, error: "Вставьте текст конспекта." };
+  if (text.length < LIMITS.sourceTextMin) {
+    return { ok: false, error: `Текст слишком короткий: нужно хотя бы ${LIMITS.sourceTextMin} символов.` };
+  }
+  if (text.length > LIMITS.sourceTextMax) {
+    return { ok: false, error: `Текст слишком длинный: максимум ${LIMITS.sourceTextMax} символов.` };
+  }
+  return { ok: true, value: text };
+}
+
+/** Проверяет желаемое число карточек (приходит строкой из input). */
+export function validateCardCount(raw: unknown): ValidationResult<number> {
+  const n = typeof raw === "number" ? raw : Number(String(raw).trim());
+  if (!Number.isInteger(n) || n < LIMITS.cardsMin || n > LIMITS.cardsMax) {
+    return { ok: false, error: `Количество карточек — целое число от ${LIMITS.cardsMin} до ${LIMITS.cardsMax}.` };
+  }
+  return { ok: true, value: n };
+}
+
+export const cardDraftSchema = z.object({
+  front: z.string().trim().min(1).max(LIMITS.cardSide),
+  back: z.string().trim().min(1).max(LIMITS.cardSide),
+});
+
+/** Формат файла экспорта/импорта колоды. */
+export const deckFileSchema = z.object({
+  app: z.literal("flashmind"),
+  version: z.literal(1),
+  name: z.string().trim().min(1).max(LIMITS.deckName),
+  cards: z.array(cardDraftSchema).min(1).max(500),
+});
+
+export type DeckFile = z.infer<typeof deckFileSchema>;
+
+/** Разбирает и проверяет содержимое JSON-файла колоды. */
+export function parseDeckFile(text: string): ValidationResult<DeckFile> {
+  let data: unknown;
+  try {
+    data = JSON.parse(text);
+  } catch {
+    return { ok: false, error: "Файл не является корректным JSON." };
+  }
+  const parsed = deckFileSchema.safeParse(data);
+  if (!parsed.success) {
+    const issue = parsed.error.issues[0];
+    const where = issue.path.length ? ` (поле «${issue.path.join(".")}»)` : "";
+    return { ok: false, error: `Неверный формат колоды${where}. Ожидается файл, экспортированный из FlashMind.` };
+  }
+  return { ok: true, value: parsed.data };
+}
