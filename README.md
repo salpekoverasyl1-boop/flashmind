@@ -1,36 +1,115 @@
-This is a [Next.js](https://nextjs.org) project bootstrapped with [`create-next-app`](https://nextjs.org/docs/app/api-reference/cli/create-next-app).
+# FlashMind — учебные карточки с AI
 
-## Getting Started
+**Живая версия:** _ссылка появится после деплоя на Vercel_
 
-First, run the development server:
+FlashMind помогает быстро выучить конспект. Вставляете текст лекции, AI превращает его в карточки «вопрос — ответ», а дальше приложение само подсказывает, какие карточки пора повторить, по системе интервальных повторений Лейтнера.
 
-```bash
-npm run dev
-# or
-yarn dev
-# or
-pnpm dev
-# or
-bun dev
+Проект сделан как финальная работа курса «Vibe Coding Sprint»: MVP-веб-приложение, написанное вместе с AI-ассистентом (Claude Code), выложенное на GitHub и задеплоенное на Vercel.
+
+## Возможности (MVP)
+
+| # | Функция | Что умеет |
+|---|---------|-----------|
+| 1 | Колоды | Создать, переименовать, удалить (с подтверждением), сбросить прогресс |
+| 2 | Карточки | Добавить, изменить, удалить, найти по тексту |
+| 3 | AI-генерация из конспекта | Модель составляет карточки строго по тексту, вы просматриваете и убираете лишние перед добавлением. Если AI недоступен, срабатывает локальный алгоритм |
+| 4 | Режим изучения | Карточка переворачивается по клику, ответы «Знаю / Не знаю» двигают её по коробкам Лейтнера |
+| 5 | Прогресс | Сколько карточек к повтору, сколько выучено, точность ответов, распределение по коробкам |
+| 6 | Импорт и экспорт | Колода сохраняется в JSON-файл и загружается обратно с проверкой формата |
+
+### Обработка ошибок ввода
+
+- Пустые поля: пустое название колоды, пустой вопрос или ответ, пустой конспект. Сообщение говорит, какое именно поле заполнить.
+- Неверный формат: количество карточек не число или вне диапазона 1–20, слишком короткий или длинный текст, файл не JSON, JSON не от FlashMind, слишком большой файл.
+- Сервер: проверка тела запроса, лимит размера, ограничение 10 генераций в минуту с одного IP, понятные сообщения при таймауте или ошибке сервера.
+- Хранилище: если данные в `localStorage` повреждены, отбрасывается только сломанная карточка, а исходные данные сохраняются в резервную копию.
+
+## Стек
+
+- **Next.js 16** (App Router) + **React 19** + **TypeScript** (strict)
+- **Tailwind CSS 4**
+- **Vercel AI SDK** (`ai`) через **Vercel AI Gateway**, модель `anthropic/claude-haiku-5.5`, структурированный вывод по **Zod**-схеме
+- **Vitest** для unit-тестов
+- Хранение данных: `localStorage` браузера (без регистрации и базы данных)
+- Деплой: **Vercel**
+
+## Структура проекта
+
+```
+src/
+├── app/
+│   ├── api/generate/route.ts   # серверный роут: AI-генерация + запасной вариант
+│   ├── layout.tsx              # шрифты, метаданные
+│   ├── page.tsx                # главная страница
+│   └── globals.css             # тема «учётная карточка»
+├── components/                 # UI: один компонент на файл
+│   ├── DeckSidebar.tsx         # список колод, создание
+│   ├── ImportDeck.tsx          # импорт JSON
+│   ├── DeckHeader.tsx          # переименование, экспорт, удаление
+│   ├── DeckWorkspace.tsx       # вкладки колоды
+│   ├── CardForm.tsx            # форма карточки (и для добавления, и для правки)
+│   ├── CardList.tsx            # список и поиск карточек
+│   ├── GeneratePanel.tsx       # генерация из конспекта
+│   ├── StudySession.tsx        # режим изучения
+│   ├── StatsPanel.tsx          # прогресс
+│   └── ui.tsx                  # кнопки, поля, сообщения об ошибках
+├── hooks/useDecks.ts           # все операции над колодами
+└── lib/                        # чистая логика без React
+    ├── types.ts                # типы домена
+    ├── validation.ts           # проверки пользовательского ввода
+    ├── leitner.ts              # интервальные повторения
+    ├── fallbackGenerator.ts    # генерация без AI
+    ├── storage.ts              # чтение и запись localStorage
+    ├── deckStore.ts            # хранилище для useSyncExternalStore
+    ├── deckFile.ts             # формат экспорта
+    ├── rateLimit.ts            # ограничение частоты запросов
+    └── __tests__/              # тесты Vitest
 ```
 
-Open [http://localhost:3000](http://localhost:3000) with your browser to see the result.
+Логика (`lib/`) отделена от интерфейса (`components/`), поэтому её легко тестировать и объяснять.
 
-You can start editing the page by modifying `app/page.tsx`. The page auto-updates as you edit the file.
+## Как работает система Лейтнера
 
-This project uses [`next/font`](https://nextjs.org/docs/app/building-your-application/optimizing/fonts) to automatically optimize and load [Geist](https://vercel.com/font), a new font family for Vercel.
+У каждой карточки есть «коробка» от 1 до 5. Новая карточка лежит в коробке 1 и показывается каждый день. Ответили «Знаю» — карточка переезжает в следующую коробку и появится через 1, 3, 7 или 14 дней. Ответили «Не знаю» — она возвращается в коробку 1. Так трудные карточки повторяются часто, а выученные редко.
 
-## Learn More
+## Запуск локально
 
-To learn more about Next.js, take a look at the following resources:
+Нужен Node.js 22 или новее.
 
-- [Next.js Documentation](https://nextjs.org/docs) - learn about Next.js features and API.
-- [Learn Next.js](https://nextjs.org/learn) - an interactive Next.js tutorial.
+```bash
+git clone https://github.com/salpekoverasyl1-boop/flashmind.git
+cd flashmind
+npm install
+npm run dev
+```
 
-You can check out [the Next.js GitHub repository](https://github.com/vercel/next.js) - your feedback and contributions are welcome!
+Откройте http://localhost:3000.
 
-## Deploy on Vercel
+**AI-генерация локально.** Создайте файл `.env.local` (он в `.gitignore`) и укажите ключ Vercel AI Gateway:
 
-The easiest way to deploy your Next.js app is to use the [Vercel Platform](https://vercel.com/new?utm_medium=default-template&filter=next.js&utm_source=create-next-app&utm_campaign=create-next-app-readme) from the creators of Next.js.
+```
+AI_GATEWAY_API_KEY=ваш_ключ
+```
 
-Check out our [Next.js deployment documentation](https://nextjs.org/docs/app/building-your-application/deploying) for more details.
+Без ключа приложение тоже работает: генерация переключится на локальный алгоритм и покажет об этом предупреждение. На Vercel ключ не нужен, AI Gateway авторизуется автоматически через OIDC.
+
+Необязательно: `AI_MODEL` меняет модель (по умолчанию `anthropic/claude-haiku-5.5`).
+
+## Команды
+
+| Команда | Что делает |
+|---------|-----------|
+| `npm run dev` | Сервер разработки |
+| `npm run build` | Продакшн-сборка |
+| `npm start` | Запуск собранной версии |
+| `npm run lint` | Проверка ESLint |
+| `npm test` | Unit-тесты (Vitest) |
+
+## Деплой
+
+Репозиторий подключён к Vercel: каждый push в `main` автоматически собирает и публикует новую версию.
+
+## Работа с AI
+
+- Правила для AI-ассистента: [`CLAUDE.md`](CLAUDE.md) (подключает [`AGENTS.md`](AGENTS.md) от Next.js).
+- Отчёт о работе с AI: [`REFLECTION.md`](REFLECTION.md).
