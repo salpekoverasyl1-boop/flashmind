@@ -1,26 +1,61 @@
 @import "tailwindcss";
 
 :root {
-  --background: #ffffff;
-  --foreground: #171717;
+  --paper: #fcfdff;
+  --ink: #1b2a4a;
+  --graphite: #5b6475;
+  --rule: #bfd3ee;
+  --margin: #d64550;
+  --marker: #f5e663;
+  --desk: #e9eef6;
 }
 
 @theme inline {
-  --color-background: var(--background);
-  --color-foreground: var(--foreground);
-  --font-sans: var(--font-geist-sans);
-  --font-mono: var(--font-geist-mono);
-}
-
-@media (prefers-color-scheme: dark) {
-  :root {
-    --background: #0a0a0a;
-    --foreground: #ededed;
-  }
+  --color-paper: var(--paper);
+  --color-ink: var(--ink);
+  --color-graphite: var(--graphite);
+  --color-rule: var(--rule);
+  --color-margin: var(--margin);
+  --color-marker: var(--marker);
+  --color-desk: var(--desk);
+  --font-sans: var(--font-onest);
+  --font-hand: var(--font-caveat);
 }
 
 body {
-  background: var(--background);
-  color: var(--foreground);
-  font-family: Arial, Helvetica, sans-serif;
+  background: var(--desk);
+  color: var(--ink);
+  font-family: var(--font-onest), system-ui, sans-serif;
+}
+
+/* Разлинованная учётная карточка: синие строки и красная линия поля. */
+.index-card {
+  background-color: var(--paper);
+  background-image:
+    linear-gradient(to right, transparent 2.75rem, var(--margin) 2.75rem, var(--margin) calc(2.75rem + 1.5px), transparent calc(2.75rem + 1.5px)),
+    repeating-linear-gradient(to bottom, transparent 0, transparent calc(2rem - 1px), var(--rule) calc(2rem - 1px), var(--rule) 2rem);
+  background-position: 0 0, 0 2.5rem;
+  background-repeat: no-repeat, repeat;
+}
+
+.flip-scene { perspective: 1400px; }
+.flip-inner {
+  transition: transform 0.5s cubic-bezier(0.3, 0.7, 0.2, 1);
+  transform-style: preserve-3d;
+}
+.flip-inner[data-flipped="true"] { transform: rotateY(180deg); }
+.flip-face { backface-visibility: hidden; }
+.flip-back { transform: rotateY(180deg); }
+
+.marker {
+  background: linear-gradient(transparent 55%, var(--marker) 55%, var(--marker) 92%, transparent 92%);
+}
+
+:focus-visible {
+  outline: 2.5px solid var(--ink);
+  outline-offset: 2px;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .flip-inner { transition: none; }
 }
