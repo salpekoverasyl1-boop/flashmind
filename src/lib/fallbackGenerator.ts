@@ -10,10 +10,10 @@ function clip(text: string): string {
 
 /** Строку вида «Термин — определение» превращает в карточку «Что такое термин?». */
 function fromDefinition(line: string): CardDraft | null {
-  const parts = line.split(DEFINITION_SEPARATOR);
-  if (parts.length < 2) return null;
-  const term = parts[0].replace(/^[\s•*\d.)-]+/, "").trim();
-  const definition = line.slice(line.indexOf(parts[1])).trim();
+  const separator = DEFINITION_SEPARATOR.exec(line);
+  if (!separator) return null;
+  const term = line.slice(0, separator.index).replace(/^[\s•*\d.)-]+/, "").trim();
+  const definition = line.slice(separator.index + separator[0].length).trim();
   if (term.length < 2 || term.length > 80 || definition.length < 3) return null;
   return { front: clip(`Что такое «${term}»?`), back: clip(definition) };
 }

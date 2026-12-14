@@ -29,3 +29,9 @@ describe("generateCardsLocally duplicates", () => {
     expect(generateCardsLocally(text, 10)).toHaveLength(2);
   });
 });
+
+describe("generateCardsLocally separators", () => {
+  it("splits at the separator, not at the first matching substring", () => {
+    expect(generateCardsLocally("Сила тока: ток", 1)[0]).toEqual({ front: "Что такое «Сила тока»?", back: "ток" });
+  });
+});
