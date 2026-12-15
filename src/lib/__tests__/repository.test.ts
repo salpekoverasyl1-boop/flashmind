@@ -98,3 +98,13 @@ describe("repository extras", () => {
     expect(await repo.getActivity(db, "alice")).toEqual({ [DAY]: 2 });
   });
 });
+
+describe("likes", () => {
+  it("counts one like per user and lets a user take it back", async () => {
+    expect(await repo.getLikes(db, "alice")).toEqual({ count: 0, liked: false });
+    await repo.setLike(db, "alice", true);
+    await repo.setLike(db, "alice", true); // повторный лайк не считается
+    expect(await repo.setLike(db, "bob", true)).toEqual({ count: 2, liked: true });
+    expect(await repo.setLike(db, "alice", false)).toEqual({ count: 1, liked: false });
+  });
+});

@@ -74,4 +74,10 @@ export interface LibraryDeck {
   cards: CardDraft[];
 }
 
+/** Состояние кнопки «Нравится» в подвале. */
+export interface LikeState {
+  count: number;
+  liked: boolean;
+}
+
 export type ValidationResult<T> = { ok: true; value: T } | { ok: false; error: string };

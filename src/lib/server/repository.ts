@@ -1,5 +1,5 @@
 import { createCard, newId, reviewCard as applyReview } from "../leitner";
-import type { Activity, Box, Card, CardDraft, CardInput, Deck } from "../types";
+import type { Activity, Box, Card, CardDraft, CardInput, Deck, LikeState } from "../types";
 import type { Db } from "./db";
 
 /**
@@ -199,4 +199,23 @@ export async function addActivity(db: Db, userId: string, day: string, answers: 
 export async function getActivity(db: Db, userId: string): Promise<Activity> {
   const rows = await db.query<{ day: string; answers: number }>("SELECT day, answers FROM activity WHERE user_id = $1", [userId]);
   return Object.fromEntries(rows.map((r) => [r.day, Number(r.answers)]));
+}
+
+/** Кнопка «Нравится»: один лайк на пользователя. Возвращает общее число и свой ли лайк. */
+export async function getLikes(db: Db, userId: string): Promise<LikeState> {
+  const [row] = await db.query<{ count: number; liked: boolean }>(
+    "SELECT COUNT(*)::int AS count, COALESCE(BOOL_OR(user_id = $1), false) AS liked FROM likes",
+    [userId],
+  );
+  return { count: Number(row.count), liked: Boolean(row.liked) };
+}
+
+/** Ставит или снимает лайк. */
+export async function setLike(db: Db, userId: string, liked: boolean, now = Date.now()): Promise<LikeState> {
+  if (liked) {
+    await db.query("INSERT INTO likes (user_id, created_at) VALUES ($1, $2) ON CONFLICT (user_id) DO NOTHING", [userId, now]);
+  } else {
+    await db.query("DELETE FROM likes WHERE user_id = $1", [userId]);
+  }
+  return getLikes(db, userId);
 }

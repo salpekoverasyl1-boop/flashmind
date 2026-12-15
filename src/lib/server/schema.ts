@@ -28,4 +28,8 @@ export const SCHEMA = [
     answers integer NOT NULL DEFAULT 0,
     PRIMARY KEY (user_id, day)
   )`,
+  `CREATE TABLE IF NOT EXISTS likes (
+    user_id text PRIMARY KEY,
+    created_at double precision NOT NULL
+  )`,
 ];

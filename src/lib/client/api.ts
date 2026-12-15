@@ -1,4 +1,4 @@
-import type { Activity, Card, CardDraft, CardInput, Deck } from "../types";
+import type { Activity, Card, CardDraft, CardInput, Deck, LikeState } from "../types";
 
 /** Ошибка API с текстом, который можно показать пользователю. */
 export class ApiError extends Error {}
@@ -38,4 +38,6 @@ export const api = {
   resetProgress: (deckId: string) => request<void>("POST", `${deckUrl(deckId)}/reset`),
   getActivity: () => request<Activity>("GET", "/api/activity"),
   addActivity: (day: string, answers: number) => request<void>("POST", "/api/activity", { day, answers }),
+  getLikes: () => request<LikeState>("GET", "/api/likes"),
+  setLike: (liked: boolean) => request<LikeState>("POST", "/api/likes", { liked }),
 };
