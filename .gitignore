@@ -49,3 +49,6 @@ __pycache__/
 .idea/
 .vscode/
 *.swp
+
+# локальная база PGlite
+.pglite/
