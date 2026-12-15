@@ -72,3 +72,9 @@ body {
 @media (prefers-reduced-motion: reduce) {
   .hero-card { animation: none; transform: rotate(var(--fan)) translateX(var(--shift)); }
 }
+
+/* Подвал: тёмные чернила с едва заметными линиями тетради. */
+.footer-ruled {
+  background-color: var(--ink);
+  background-image: repeating-linear-gradient(to bottom, transparent 0, transparent calc(2rem - 1px), rgba(191, 211, 238, 0.06) calc(2rem - 1px), rgba(191, 211, 238, 0.06) 2rem);
+}

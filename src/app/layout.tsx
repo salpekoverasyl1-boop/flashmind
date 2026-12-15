@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
 import { Caveat, Onest } from "next/font/google";
+import { SiteFooter } from "@/components/SiteFooter";
 import { SiteHeader } from "@/components/SiteHeader";
 import "./globals.css";
 
@@ -26,9 +27,7 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
       <body className="flex min-h-full flex-col">
         <SiteHeader />
         <div className="flex-1">{children}</div>
-        <footer className="border-t border-ink/10 px-5 py-6 text-center text-sm text-graphite">
-          FlashMind — финальный проект Vibe Coding Sprint. Данные хранятся в Neon Postgres.
-        </footer>
+        <SiteFooter />
       </body>
     </html>
   );
