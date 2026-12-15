@@ -32,6 +32,23 @@ describe("generateCardsLocally duplicates", () => {
 
 describe("generateCardsLocally separators", () => {
   it("splits at the separator, not at the first matching substring", () => {
-    expect(generateCardsLocally("Сила тока: ток", 1)[0]).toEqual({ front: "Что такое «Сила тока»?", back: "ток" });
+    expect(generateCardsLocally("Сила тока: ток", 1)[0]).toEqual({
+      front: "Что такое «Сила тока»?",
+      back: "ток",
+    });
+  });
+});
+
+import { NOTES } from "../notes";
+
+describe("ready-made notes", () => {
+  it.each(NOTES.map((n) => [n.title, n] as const))("«%s» turns into definition cards", (_title, note) => {
+    const lines = note.text.split("\n").filter((l) => l.trim());
+    const cards = generateCardsLocally(note.text, 20);
+    expect(cards).toHaveLength(lines.length);
+    expect(cards.every((c) => c.front.startsWith("Что такое"))).toBe(true);
+  });
+  it("has unique slugs", () => {
+    expect(new Set(NOTES.map((n) => n.slug)).size).toBe(NOTES.length);
   });
 });
