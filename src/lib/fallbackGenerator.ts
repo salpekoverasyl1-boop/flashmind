@@ -12,7 +12,10 @@ function clip(text: string): string {
 function fromDefinition(line: string): CardDraft | null {
   const separator = DEFINITION_SEPARATOR.exec(line);
   if (!separator) return null;
-  const term = line.slice(0, separator.index).replace(/^[\s•*\d.)-]+/, "").trim();
+  const term = line
+    .slice(0, separator.index)
+    .replace(/^[\s•*\d.)-]+/, "")
+    .trim();
   const definition = line.slice(separator.index + separator[0].length).trim();
   if (term.length < 2 || term.length > 80 || definition.length < 3) return null;
   return { front: clip(`Что такое «${term}»?`), back: clip(definition) };
@@ -41,7 +44,10 @@ function fromSentences(text: string): CardDraft[] {
 export function generateCardsLocally(text: string, count: number): CardDraft[] {
   const definitions: CardDraft[] = [];
   const otherLines: string[] = [];
-  for (const line of text.split(/\n+/).map((l) => l.trim()).filter(Boolean)) {
+  for (const line of text
+    .split(/\n+/)
+    .map((l) => l.trim())
+    .filter(Boolean)) {
     const card = fromDefinition(line);
     if (card) definitions.push(card);
     else otherLines.push(line);

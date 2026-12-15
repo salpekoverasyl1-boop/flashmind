@@ -1,6 +1,7 @@
 "use client";
 
 import { useState, type FormEvent } from "react";
+import { useAsyncAction } from "@/hooks/useAsyncAction";
 import { deckFileName, toDeckFile } from "@/lib/deckFile";
 import { validateDeckName } from "@/lib/validation";
 import type { Deck } from "@/lib/types";
@@ -8,13 +9,15 @@ import { Button, FieldError, inputClass } from "./ui";
 
 interface Props {
   deck: Deck;
-  onRename: (name: string) => void;
-  onDelete: () => void;
-  onResetProgress: () => void;
+  onRename: (name: string) => Promise<void>;
+  onDelete: () => Promise<void>;
+  onResetProgress: () => Promise<void>;
 }
 
 function downloadDeck(deck: Deck) {
-  const blob = new Blob([JSON.stringify(toDeckFile(deck), null, 2)], { type: "application/json" });
+  const blob = new Blob([JSON.stringify(toDeckFile(deck), null, 2)], {
+    type: "application/json",
+  });
   const url = URL.createObjectURL(blob);
   const link = document.createElement("a");
   link.href = url;
@@ -30,16 +33,19 @@ function downloadDeck(deck: Deck) {
 export function DeckHeader({ deck, onRename, onDelete, onResetProgress }: Props) {
   const [editing, setEditing] = useState(false);
   const [name, setName] = useState(deck.name);
-  const [error, setError] = useState<string | null>(null);
   const [confirm, setConfirm] = useState<"delete" | "reset" | null>(null);
+  const { run, pending, error, setError } = useAsyncAction();
 
-  function handleRename(e: FormEvent) {
+  async function handleRename(e: FormEvent) {
     e.preventDefault();
     const check = validateDeckName(name);
     if (!check.ok) return setError(check.error);
-    onRename(check.value);
-    setEditing(false);
-    setError(null);
+    if (await run(() => onRename(check.value))) setEditing(false);
+  }
+
+  async function handleConfirm() {
+    const ok = await run(confirm === "delete" ? onDelete : onResetProgress);
+    if (ok) setConfirm(null);
   }
 
   return (
@@ -56,7 +62,9 @@ export function DeckHeader({ deck, onRename, onDelete, onResetProgress }: Props)
               className={`${inputClass} max-w-sm text-lg font-bold`}
               autoFocus
             />
-            <Button type="submit">Сохранить</Button>
+            <Button type="submit" disabled={pending}>
+              Сохранить
+            </Button>
             <Button
               variant="ghost"
               onClick={() => {
@@ -68,7 +76,6 @@ export function DeckHeader({ deck, onRename, onDelete, onResetProgress }: Props)
               Отмена
             </Button>
           </div>
-          <FieldError id="rename-error" message={error} />
         </form>
       ) : (
         <h2 className="text-4xl font-black tracking-tight break-words">{deck.name}</h2>
@@ -81,14 +88,7 @@ export function DeckHeader({ deck, onRename, onDelete, onResetProgress }: Props)
               ? `Удалить колоду «${deck.name}» и все её карточки? Это нельзя отменить.`
               : "Сбросить прогресс? Все карточки вернутся в первую коробку."}
           </span>
-          <Button
-            variant="danger"
-            onClick={() => {
-              if (confirm === "delete") onDelete();
-              else onResetProgress();
-              setConfirm(null);
-            }}
-          >
+          <Button variant="danger" disabled={pending} onClick={handleConfirm}>
             {confirm === "delete" ? "Удалить колоду" : "Сбросить прогресс"}
           </Button>
           <Button variant="ghost" onClick={() => setConfirm(null)}>
@@ -113,6 +113,7 @@ export function DeckHeader({ deck, onRename, onDelete, onResetProgress }: Props)
           </div>
         )
       )}
+      <FieldError id="rename-error" message={error} />
     </header>
   );
 }

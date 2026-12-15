@@ -1,5 +1,6 @@
 import { BOX_INTERVAL_DAYS, deckStats } from "@/lib/leitner";
 import type { Box, Deck } from "@/lib/types";
+import { Stat } from "./ui";
 
 const BOXES: Box[] = [1, 2, 3, 4, 5];
 
@@ -36,7 +37,11 @@ export function StatsPanel({ deck }: { deck: Deck }) {
                 <span className="text-sm font-bold">{n}</span>
                 <div
                   className={`w-full rounded-t-sm ${box === 5 ? "bg-marker" : "bg-ink"}`}
-                  style={{ height: `${(n / max) * 100}%`, minHeight: n ? 6 : 2, opacity: n ? 1 : 0.2 }}
+                  style={{
+                    height: `${(n / max) * 100}%`,
+                    minHeight: n ? 6 : 2,
+                    opacity: n ? 1 : 0.2,
+                  }}
                   aria-label={`Коробка ${box}: ${n} карт.`}
                 />
                 <span className="text-center text-xs text-graphite">
@@ -49,15 +54,6 @@ export function StatsPanel({ deck }: { deck: Deck }) {
           })}
         </div>
       </section>
-    </div>
-  );
-}
-
-function Stat({ label, value }: { label: string; value: string | number }) {
-  return (
-    <div className="border-l-2 border-rule pl-3">
-      <dt className="text-sm text-graphite">{label}</dt>
-      <dd className="text-3xl font-black">{value}</dd>
     </div>
   );
 }

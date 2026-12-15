@@ -38,3 +38,13 @@ export function FieldError({ id, message }: { id: string; message: string | null
 export function Notice({ children }: { children: ReactNode }) {
   return <p className="rounded-md bg-marker/40 px-3 py-2 text-sm text-ink">{children}</p>;
 }
+
+/** Крупная цифра с подписью для сводок. Используется внутри <dl>. */
+export function Stat({ label, value }: { label: string; value: string | number }) {
+  return (
+    <div className="border-l-2 border-rule pl-3">
+      <dt className="text-sm text-graphite">{label}</dt>
+      <dd className="text-3xl font-black">{value}</dd>
+    </div>
+  );
+}

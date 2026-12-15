@@ -62,7 +62,9 @@ export async function POST(request: Request) {
   const cards = generateCardsLocally(textCheck.value, countCheck.value);
   if (cards.length === 0) {
     return Response.json(
-      { error: "Не удалось составить карточки. Добавьте определения в формате «Термин — определение»." },
+      {
+        error: "Не удалось составить карточки. Добавьте определения в формате «Термин — определение».",
+      },
       { status: 422 },
     );
   }

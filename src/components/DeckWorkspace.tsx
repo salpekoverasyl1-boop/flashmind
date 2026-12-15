@@ -16,11 +16,22 @@ const TABS = [
   { id: "stats", label: "Прогресс" },
 ] as const;
 
-type TabId = (typeof TABS)[number]["id"];
+export type TabId = (typeof TABS)[number]["id"];
+
+export function isTabId(value: unknown): value is TabId {
+  return TABS.some((t) => t.id === value);
+}
+
+interface Props {
+  deck: Deck;
+  actions: DeckActions;
+  initialTab?: TabId;
+  initialNote?: string;
+}
 
 /** Рабочая область выбранной колоды с вкладками. */
-export function DeckWorkspace({ deck, actions }: { deck: Deck; actions: DeckActions }) {
-  const [tab, setTab] = useState<TabId>(deck.cards.length ? "study" : "generate");
+export function DeckWorkspace({ deck, actions, initialTab, initialNote }: Props) {
+  const [tab, setTab] = useState<TabId>(initialTab ?? (deck.cards.length ? "study" : "generate"));
 
   return (
     <div className="flex flex-col gap-6">
@@ -52,7 +63,9 @@ export function DeckWorkspace({ deck, actions }: { deck: Deck; actions: DeckActi
       </div>
 
       <div role="tabpanel" id={`panel-${tab}`} aria-labelledby={`tab-${tab}`}>
-        {tab === "study" && <StudySession key={deck.id} deck={deck} onAnswer={(id, knew) => actions.answerCard(deck.id, id, knew)} />}
+        {tab === "study" && (
+          <StudySession key={deck.id} deck={deck} onAnswer={(id, knew) => actions.answerCard(deck.id, id, knew)} />
+        )}
         {tab === "cards" && (
           <CardList
             cards={deck.cards}
@@ -63,8 +76,9 @@ export function DeckWorkspace({ deck, actions }: { deck: Deck; actions: DeckActi
         )}
         {tab === "generate" && (
           <GeneratePanel
-            onAccept={(cards) => {
-              actions.addCards(deck.id, cards);
+            initialNote={initialNote}
+            onAccept={async (cards) => {
+              await actions.addCards(deck.id, cards);
               setTab("cards");
             }}
           />

@@ -1,13 +1,14 @@
 "use client";
 
 import { useState } from "react";
+import { useAsyncAction } from "@/hooks/useAsyncAction";
 import { dueCards } from "@/lib/leitner";
 import type { Deck } from "@/lib/types";
-import { Button } from "./ui";
+import { Button, FieldError } from "./ui";
 
 interface Props {
   deck: Deck;
-  onAnswer: (cardId: string, knew: boolean) => void;
+  onAnswer: (cardId: string, knew: boolean) => Promise<void>;
 }
 
 /**
@@ -18,6 +19,7 @@ export function StudySession({ deck, onAnswer }: Props) {
   const [queue, setQueue] = useState<string[] | null>(null);
   const [flipped, setFlipped] = useState(false);
   const [score, setScore] = useState({ knew: 0, missed: 0 });
+  const save = useAsyncAction();
 
   const due = dueCards(deck);
 
@@ -59,7 +61,8 @@ export function StudySession({ deck, onAnswer }: Props) {
       <div className="flex flex-col items-start gap-4">
         <h3 className="text-2xl font-black">Сессия окончена</h3>
         <p className="text-lg">
-          Знали <span className="marker font-bold">{score.knew}</span> из {total}. Карточки, которые не вспомнились, вернутся в первую коробку.
+          Знали <span className="marker font-bold">{score.knew}</span> из {total}. Карточки, которые не вспомнились, вернутся в
+          первую коробку.
         </p>
         <Button variant="ghost" onClick={() => setQueue(null)}>
           Готово
@@ -69,7 +72,8 @@ export function StudySession({ deck, onAnswer }: Props) {
   }
 
   function answer(knew: boolean) {
-    onAnswer(currentId, knew);
+    // Не ждём сервер: следующая карточка показывается сразу, ошибка — строкой ниже.
+    void save.run(() => onAnswer(currentId, knew));
     setScore((s) => (knew ? { ...s, knew: s.knew + 1 } : { ...s, missed: s.missed + 1 }));
     setQueue((q) => (q ? q.slice(1) : q));
     setFlipped(false);
@@ -103,6 +107,7 @@ export function StudySession({ deck, onAnswer }: Props) {
       ) : (
         <p className="text-sm text-graphite">Вспомните ответ и нажмите на карточку</p>
       )}
+      <FieldError id="answer-error" message={save.error && `Ответ не сохранился: ${save.error}`} />
     </div>
   );
 }

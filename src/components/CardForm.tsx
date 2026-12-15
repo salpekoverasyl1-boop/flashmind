@@ -1,6 +1,7 @@
 "use client";
 
 import { useId, useState, type FormEvent } from "react";
+import { useAsyncAction } from "@/hooks/useAsyncAction";
 import { validateCardDraft, LIMITS } from "@/lib/validation";
 import type { CardDraft } from "@/lib/types";
 import { Button, FieldError, inputClass } from "./ui";
@@ -8,7 +9,7 @@ import { Button, FieldError, inputClass } from "./ui";
 interface Props {
   initial?: CardDraft;
   submitLabel: string;
-  onSubmit: (draft: CardDraft) => void;
+  onSubmit: (draft: CardDraft) => Promise<void>;
   onCancel?: () => void;
 }
 
@@ -17,15 +18,14 @@ export function CardForm({ initial, submitLabel, onSubmit, onCancel }: Props) {
   const id = useId();
   const [front, setFront] = useState(initial?.front ?? "");
   const [back, setBack] = useState(initial?.back ?? "");
-  const [error, setError] = useState<string | null>(null);
+  const { run, pending, error, setError } = useAsyncAction();
 
-  function handleSubmit(e: FormEvent) {
+  async function handleSubmit(e: FormEvent) {
     e.preventDefault();
     const check = validateCardDraft(front, back);
     if (!check.ok) return setError(check.error);
-    onSubmit(check.value);
-    setError(null);
-    if (!initial) {
+    const saved = await run(() => onSubmit(check.value));
+    if (saved && !initial) {
       setFront("");
       setBack("");
     }
@@ -63,7 +63,9 @@ export function CardForm({ initial, submitLabel, onSubmit, onCancel }: Props) {
       </div>
       <FieldError id={`${id}-error`} message={error} />
       <div className="flex gap-2">
-        <Button type="submit">{submitLabel}</Button>
+        <Button type="submit" disabled={pending}>
+          {pending ? "Сохраняю…" : submitLabel}
+        </Button>
         {onCancel && (
           <Button variant="ghost" onClick={onCancel}>
             Отмена

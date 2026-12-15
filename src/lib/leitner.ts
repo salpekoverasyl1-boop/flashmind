@@ -3,7 +3,13 @@ import type { Box, Card, CardDraft, Deck, DeckStats } from "./types";
 const DAY = 24 * 60 * 60 * 1000;
 
 /** Через сколько дней повторять карточку из каждой коробки. */
-export const BOX_INTERVAL_DAYS: Record<Box, number> = { 1: 0, 2: 1, 3: 3, 4: 7, 5: 14 };
+export const BOX_INTERVAL_DAYS: Record<Box, number> = {
+  1: 0,
+  2: 1,
+  3: 3,
+  4: 7,
+  5: 14,
+};
 
 export function newId(): string {
   return crypto.randomUUID();
@@ -30,9 +36,7 @@ export function reviewCard(card: Card, knew: boolean, now = Date.now()): Card {
 
 /** Карточки, которые пора повторить: сначала из младших коробок. */
 export function dueCards(deck: Deck, now = Date.now()): Card[] {
-  return deck.cards
-    .filter((c) => c.dueAt <= now)
-    .sort((a, b) => a.box - b.box || a.dueAt - b.dueAt);
+  return deck.cards.filter((c) => c.dueAt <= now).sort((a, b) => a.box - b.box || a.dueAt - b.dueAt);
 }
 
 export function deckStats(deck: Deck, now = Date.now()): DeckStats {

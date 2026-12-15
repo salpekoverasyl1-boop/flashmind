@@ -1,19 +1,19 @@
 import { describe, expect, it } from "vitest";
-import {
-  parseDeckFile,
-  validateCardCount,
-  validateCardDraft,
-  validateDeckName,
-  validateSourceText,
-} from "../validation";
+import { parseDeckFile, validateCardCount, validateCardDraft, validateDeckName, validateSourceText } from "../validation";
 
 describe("validateDeckName", () => {
   it("rejects empty and whitespace names", () => {
-    expect(validateDeckName("")).toEqual({ ok: false, error: "Введите название колоды." });
+    expect(validateDeckName("")).toEqual({
+      ok: false,
+      error: "Введите название колоды.",
+    });
     expect(validateDeckName("   ").ok).toBe(false);
   });
   it("trims valid names", () => {
-    expect(validateDeckName("  Биология  ")).toEqual({ ok: true, value: "Биология" });
+    expect(validateDeckName("  Биология  ")).toEqual({
+      ok: true,
+      value: "Биология",
+    });
   });
   it("rejects too long names", () => {
     expect(validateDeckName("a".repeat(61)).ok).toBe(false);
@@ -22,11 +22,20 @@ describe("validateDeckName", () => {
 
 describe("validateCardDraft", () => {
   it("reports which side is empty", () => {
-    expect(validateCardDraft("", "ответ")).toEqual({ ok: false, error: "Заполните вопрос." });
-    expect(validateCardDraft("вопрос", " ")).toEqual({ ok: false, error: "Заполните ответ." });
+    expect(validateCardDraft("", "ответ")).toEqual({
+      ok: false,
+      error: "Заполните вопрос.",
+    });
+    expect(validateCardDraft("вопрос", " ")).toEqual({
+      ok: false,
+      error: "Заполните ответ.",
+    });
   });
   it("accepts filled cards", () => {
-    expect(validateCardDraft(" Q ", " A ")).toEqual({ ok: true, value: { front: "Q", back: "A" } });
+    expect(validateCardDraft(" Q ", " A ")).toEqual({
+      ok: true,
+      value: { front: "Q", back: "A" },
+    });
   });
 });
 
@@ -49,13 +58,21 @@ describe("validateCardCount", () => {
 
 describe("parseDeckFile", () => {
   it("rejects invalid JSON", () => {
-    expect(parseDeckFile("{oops")).toEqual({ ok: false, error: "Файл не является корректным JSON." });
+    expect(parseDeckFile("{oops")).toEqual({
+      ok: false,
+      error: "Файл не является корректным JSON.",
+    });
   });
   it("rejects foreign JSON", () => {
     expect(parseDeckFile(JSON.stringify({ hello: "world" })).ok).toBe(false);
   });
   it("accepts a valid export", () => {
-    const file = { app: "flashmind", version: 1, name: "Тест", cards: [{ front: "Q", back: "A" }] };
+    const file = {
+      app: "flashmind",
+      version: 1,
+      name: "Тест",
+      cards: [{ front: "Q", back: "A" }],
+    };
     expect(parseDeckFile(JSON.stringify(file)).ok).toBe(true);
   });
 });

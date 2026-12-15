@@ -1,26 +1,26 @@
 "use client";
 
 import { useState } from "react";
+import { useAsyncAction } from "@/hooks/useAsyncAction";
 import type { Card, CardDraft } from "@/lib/types";
 import { CardForm } from "./CardForm";
-import { Button } from "./ui";
+import { Button, FieldError } from "./ui";
 
 interface Props {
   cards: Card[];
-  onAdd: (draft: CardDraft) => void;
-  onEdit: (cardId: string, draft: CardDraft) => void;
-  onDelete: (cardId: string) => void;
+  onAdd: (draft: CardDraft) => Promise<void>;
+  onEdit: (cardId: string, draft: CardDraft) => Promise<void>;
+  onDelete: (cardId: string) => Promise<void>;
 }
 
 /** Список карточек колоды с поиском, добавлением, правкой и удалением. */
 export function CardList({ cards, onAdd, onEdit, onDelete }: Props) {
   const [editingId, setEditingId] = useState<string | null>(null);
   const [query, setQuery] = useState("");
+  const remove = useAsyncAction();
 
   const q = query.trim().toLowerCase();
-  const visible = q
-    ? cards.filter((c) => c.front.toLowerCase().includes(q) || c.back.toLowerCase().includes(q))
-    : cards;
+  const visible = q ? cards.filter((c) => c.front.toLowerCase().includes(q) || c.back.toLowerCase().includes(q)) : cards;
 
   return (
     <div className="flex flex-col gap-8">
@@ -53,6 +53,7 @@ export function CardList({ cards, onAdd, onEdit, onDelete }: Props) {
         )}
         {cards.length > 0 && visible.length === 0 && <p className="text-graphite">Ничего не нашлось по запросу «{query}».</p>}
 
+        <FieldError id="delete-card-error" message={remove.error} />
         <ul className="flex flex-col gap-2">
           {visible.map((card) => (
             <li key={card.id} className="rounded-md border border-ink/10 bg-paper p-4">
@@ -60,8 +61,8 @@ export function CardList({ cards, onAdd, onEdit, onDelete }: Props) {
                 <CardForm
                   initial={card}
                   submitLabel="Сохранить"
-                  onSubmit={(draft) => {
-                    onEdit(card.id, draft);
+                  onSubmit={async (draft) => {
+                    await onEdit(card.id, draft);
                     setEditingId(null);
                   }}
                   onCancel={() => setEditingId(null)}
@@ -79,7 +80,12 @@ export function CardList({ cards, onAdd, onEdit, onDelete }: Props) {
                     <Button variant="ghost" onClick={() => setEditingId(card.id)}>
                       Изменить
                     </Button>
-                    <Button variant="danger" onClick={() => onDelete(card.id)} aria-label={`Удалить карточку «${card.front}»`}>
+                    <Button
+                      variant="danger"
+                      disabled={remove.pending}
+                      onClick={() => remove.run(() => onDelete(card.id))}
+                      aria-label={`Удалить карточку «${card.front}»`}
+                    >
                       Удалить
                     </Button>
                   </div>

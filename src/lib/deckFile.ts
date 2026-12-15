@@ -12,6 +12,10 @@ export function toDeckFile(deck: Deck): DeckFile {
 
 /** Безопасное имя файла из названия колоды. */
 export function deckFileName(name: string): string {
-  const slug = name.trim().toLowerCase().replace(/[^\p{L}\p{N}]+/gu, "-").replace(/^-+|-+$/g, "");
+  const slug = name
+    .trim()
+    .toLowerCase()
+    .replace(/[^\p{L}\p{N}]+/gu, "-")
+    .replace(/^-+|-+$/g, "");
   return `${slug || "deck"}.flashmind.json`;
 }

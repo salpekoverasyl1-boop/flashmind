@@ -1,6 +1,7 @@
 "use client";
 
 import { useState, type FormEvent } from "react";
+import { useAsyncAction } from "@/hooks/useAsyncAction";
 import { deckStats } from "@/lib/leitner";
 import { validateDeckName } from "@/lib/validation";
 import type { CardDraft, Deck } from "@/lib/types";
@@ -11,30 +12,25 @@ interface Props {
   decks: Deck[];
   selectedId: string | null;
   onSelect: (id: string) => void;
-  onCreate: (name: string) => void;
-  onImport: (name: string, cards: CardDraft[]) => void;
+  onCreate: (name: string) => Promise<void>;
+  onImport: (name: string, cards: CardDraft[]) => Promise<void>;
 }
 
 /** Список колод в виде разделителей картотеки + форма новой колоды. */
 export function DeckSidebar({ decks, selectedId, onSelect, onCreate, onImport }: Props) {
   const [name, setName] = useState("");
-  const [error, setError] = useState<string | null>(null);
+  const { run, pending, error, setError } = useAsyncAction();
 
-  function handleSubmit(e: FormEvent) {
+  async function handleSubmit(e: FormEvent) {
     e.preventDefault();
     const check = validateDeckName(name);
     if (!check.ok) return setError(check.error);
-    onCreate(check.value);
-    setName("");
-    setError(null);
+    if (await run(() => onCreate(check.value))) setName("");
   }
 
   return (
     <aside className="flex flex-col gap-6">
-      <div>
-        <h1 className="text-3xl font-black tracking-tight">FlashMind</h1>
-        <p className="mt-1 text-sm text-graphite">Карточки из ваших конспектов</p>
-      </div>
+      <h1 className="text-2xl font-black tracking-tight">Мои колоды</h1>
 
       <nav aria-label="Колоды">
         {decks.length === 0 ? (
@@ -80,7 +76,9 @@ export function DeckSidebar({ decks, selectedId, onSelect, onCreate, onImport }:
             aria-invalid={!!error}
             aria-describedby="new-deck-error"
           />
-          <Button type="submit">Создать</Button>
+          <Button type="submit" disabled={pending}>
+            Создать
+          </Button>
         </div>
         <FieldError id="new-deck-error" message={error} />
       </form>
