@@ -4,7 +4,7 @@ import { useMemo, useSyncExternalStore } from "react";
 import { dayKey, recordAnswers } from "@/lib/activity";
 import { activityStore } from "@/lib/activityStore";
 import { api } from "@/lib/client/api";
-import { deckStore } from "@/lib/deckStore";
+import { createDeckChunked, deckStore } from "@/lib/deckStore";
 import { reviewCard } from "@/lib/leitner";
 import type { CardDraft, Deck } from "@/lib/types";
 
@@ -18,7 +18,7 @@ function updateDeck(deckId: string, change: (deck: Deck) => Deck) {
  */
 const actions = {
   async createDeck(name: string, drafts: CardDraft[] = []): Promise<string> {
-    const deck = await api.createDeck(name, drafts);
+    const deck = await createDeckChunked(name, drafts);
     deckStore.update((decks) => [...decks, deck]);
     return deck.id;
   },
@@ -94,7 +94,12 @@ const actions = {
   async recordQuiz(answers: number) {
     const now = Date.now();
     activityStore.update((a) => recordAnswers(a, answers, now));
-    await api.addActivity(dayKey(now), answers);
+    try {
+      await api.addActivity(dayKey(now), answers);
+    } catch (error) {
+      await activityStore.reload(); // не показываем ответы, которые не сохранились
+      throw error;
+    }
   },
 
   reload: () => deckStore.reload(),
@@ -109,7 +114,6 @@ export function useDecks() {
     () => ({
       decks: state.data,
       status: state.status,
-      loadedAt: state.loadedAt,
       error: state.status === "error" ? state.error : null,
       ...actions,
     }),

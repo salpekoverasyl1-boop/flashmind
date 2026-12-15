@@ -2,6 +2,7 @@
 
 import Link from "next/link";
 import { useActivity, useDecks } from "@/hooks/useDecks";
+import { useNow } from "@/lib/client/clock";
 import { bestStreak, currentStreak, dayKey, lastDays } from "@/lib/activity";
 import { deckStats } from "@/lib/leitner";
 import { LoadState } from "./LoadState";
@@ -19,15 +20,14 @@ function plural(n: number, forms: [string, string, string]): string {
 
 /** Сводка по всем колодам: серия, календарь активности, прогресс колод. */
 export function ProgressOverview() {
-  const { decks, status, error, reload, loadedAt } = useDecks();
+  const { decks, status, error, reload } = useDecks();
   const activity = useActivity();
+  const now = useNow();
 
-  if (status !== "ready" && decks.length === 0) {
+  if ((status !== "ready" && decks.length === 0) || now === 0) {
     return <LoadState status={status === "error" ? "error" : "loading"} error={error} onRetry={reload} />;
   }
 
-  // «Сейчас» = момент загрузки данных: рендер остаётся чистым и предсказуемым.
-  const now = loadedAt;
   const streak = currentStreak(activity.data, now);
   const today = activity.data[dayKey(now)] ?? 0;
   const stats = decks.map((d) => ({ deck: d, ...deckStats(d, now) }));
