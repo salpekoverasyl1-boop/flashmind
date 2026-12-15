@@ -1,5 +1,5 @@
 import { z } from "zod";
-import type { CardDraft, DeckFile, ValidationResult } from "./types";
+import type { Box, CardDraft, CardInput, CardProgress, DeckFile, ValidationResult } from "./types";
 
 export const LIMITS = {
   deckName: 60,
@@ -88,7 +88,18 @@ export const deckFileSchema = z.object({
 export const MAX_CARDS_PER_REQUEST = 500;
 
 /** Проверяет список карточек из тела запроса API. */
-export function validateCardList(raw: unknown): ValidationResult<CardDraft[]> {
+/** Проверяет необязательный прогресс карточки: коробка 1–5, неотрицательные счётчики. */
+function parseProgress(raw: unknown): CardProgress | undefined | null {
+  if (raw === undefined) return undefined;
+  const p = (raw ?? {}) as Record<string, unknown>;
+  const int = (v: unknown) => typeof v === "number" && Number.isInteger(v) && v >= 0;
+  if (!int(p.box) || (p.box as number) < 1 || (p.box as number) > 5) return null;
+  if (typeof p.dueAt !== "number" || !Number.isFinite(p.dueAt) || !int(p.reviews) || !int(p.correct)) return null;
+  if ((p.correct as number) > (p.reviews as number)) return null;
+  return { box: p.box as Box, dueAt: p.dueAt, reviews: p.reviews as number, correct: p.correct as number };
+}
+
+export function validateCardList(raw: unknown): ValidationResult<CardInput[]> {
   if (!Array.isArray(raw)) return { ok: false, error: "Поле cards должно быть массивом." };
   if (raw.length > MAX_CARDS_PER_REQUEST) {
     return {
@@ -96,14 +107,36 @@ export function validateCardList(raw: unknown): ValidationResult<CardDraft[]> {
       error: `За один раз можно добавить не больше ${MAX_CARDS_PER_REQUEST} карточек.`,
     };
   }
-  const cards: CardDraft[] = [];
+  const cards: CardInput[] = [];
   for (const [i, item] of raw.entries()) {
-    const { front, back } = (item ?? {}) as { front?: unknown; back?: unknown };
+    const { front, back, progress } = (item ?? {}) as { front?: unknown; back?: unknown; progress?: unknown };
     const check = validateCardDraft(typeof front === "string" ? front : "", typeof back === "string" ? back : "");
     if (!check.ok) return { ok: false, error: `Карточка ${i + 1}: ${check.error}` };
-    cards.push(check.value);
+    const parsed = parseProgress(progress);
+    if (parsed === null) return { ok: false, error: `Карточка ${i + 1}: неверный формат прогресса.` };
+    cards.push(parsed ? { ...check.value, progress: parsed } : check.value);
   }
   return { ok: true, value: cards };
+}
+
+export const DAY_KEY_PATTERN = /^\d{4}-\d{2}-\d{2}$/;
+
+/** Проверяет дату дня в формате YYYY-MM-DD (её присылает браузер). */
+export function validateDayKey(raw: unknown): ValidationResult<string> {
+  if (typeof raw !== "string" || !DAY_KEY_PATTERN.test(raw) || Number.isNaN(Date.parse(raw))) {
+    return { ok: false, error: "Поле day должно быть датой в формате YYYY-MM-DD." };
+  }
+  return { ok: true, value: raw };
+}
+
+export const MAX_ANSWERS_PER_REQUEST = 10_000;
+
+/** Проверяет число ответов, засчитываемых в активность. */
+export function validateAnswerCount(raw: unknown): ValidationResult<number> {
+  if (typeof raw !== "number" || !Number.isInteger(raw) || raw < 1 || raw > MAX_ANSWERS_PER_REQUEST) {
+    return { ok: false, error: `Поле answers — целое число от 1 до ${MAX_ANSWERS_PER_REQUEST}.` };
+  }
+  return { ok: true, value: raw };
 }
 
 /** Проверяет число вопросов теста: от 1 до количества доступных карточек. */

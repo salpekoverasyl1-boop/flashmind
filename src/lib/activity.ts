@@ -2,8 +2,6 @@ import type { Activity } from "./types";
 
 const DAY = 24 * 60 * 60 * 1000;
 
-export const DAY_KEY_PATTERN = /^\d{4}-\d{2}-\d{2}$/;
-
 /** Ключ дня в локальном часовом поясе: «2026-12-15». */
 export function dayKey(time: number): string {
   const d = new Date(time);

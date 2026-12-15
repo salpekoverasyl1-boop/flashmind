@@ -70,3 +70,31 @@ describe("repository", () => {
     expect(await db.query("SELECT * FROM cards")).toHaveLength(0);
   });
 });
+
+describe("repository extras", () => {
+  it("keeps migrated progress and appends cards in order", async () => {
+    const progress = { box: 4 as const, dueAt: 123, reviews: 5, correct: 4 };
+    const deck = await repo.createDeck(db, "alice", "Старая", [{ front: "Q", back: "A", progress }]);
+    await repo.addCards(db, "alice", deck.id, [{ front: "Q2", back: "A2" }]);
+    const [saved] = await repo.listDecks(db, "alice");
+    expect(saved.cards[0]).toMatchObject({ front: "Q", box: 4, dueAt: 123, reviews: 5, correct: 4 });
+    expect(saved.cards.map((c) => c.front)).toEqual(["Q", "Q2"]);
+  });
+
+  it("creates an empty deck too", async () => {
+    await repo.createDeck(db, "alice", "Пустая", []);
+    expect((await repo.listDecks(db, "alice"))[0].cards).toEqual([]);
+  });
+
+  it("does not lose concurrent reviews of the same card", async () => {
+    const deck = await repo.createDeck(db, "alice", "D", [{ front: "Q", back: "A" }]);
+    const id = deck.cards[0].id;
+    await Promise.all([
+      repo.reviewCard(db, "alice", deck.id, id, true, DAY),
+      repo.reviewCard(db, "alice", deck.id, id, true, DAY),
+    ]);
+    const [saved] = await repo.listDecks(db, "alice");
+    expect(saved.cards[0].reviews).toBe(2);
+    expect(await repo.getActivity(db, "alice")).toEqual({ [DAY]: 2 });
+  });
+});

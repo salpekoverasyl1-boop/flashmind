@@ -1,5 +1,5 @@
 import { createCard, newId, reviewCard as applyReview } from "../leitner";
-import type { Activity, Box, Card, CardDraft, Deck } from "../types";
+import type { Activity, Box, Card, CardDraft, CardInput, Deck } from "../types";
 import type { Db } from "./db";
 
 /**
@@ -55,42 +55,48 @@ export async function listDecks(db: Db, userId: string): Promise<Deck[]> {
   }));
 }
 
+async function lastPosition(db: Db, deckId: string): Promise<number> {
+  const [row] = await db.query<{ last: number }>("SELECT COALESCE(MAX(position), 0) AS last FROM cards WHERE deck_id = $1", [
+    deckId,
+  ]);
+  return Number(row.last);
+}
+
 async function ownsDeck(db: Db, userId: string, deckId: string): Promise<boolean> {
   const rows = await db.query("SELECT 1 FROM decks WHERE id = $1 AND user_id = $2", [deckId, userId]);
   return rows.length > 0;
 }
 
-/** Вставляет карточки одним запросом через unnest, сохраняя порядок. */
-async function insertCards(db: Db, deckId: string, cards: Card[]): Promise<void> {
-  if (cards.length === 0) return;
-  const [{ next }] = await db.query<{ next: number }>(
-    "SELECT COALESCE(MAX(position), 0) + 1 AS next FROM cards WHERE deck_id = $1",
-    [deckId],
-  );
-  await db.query(
-    `INSERT INTO cards (id, deck_id, position, front, back, box, due_at, reviews, correct)
-     SELECT id, $1, $2 + ord - 1, front, back, 1, due_at, 0, 0
-     FROM unnest($3::uuid[], $4::text[], $5::text[], $6::float8[]) WITH ORDINALITY AS t(id, front, back, due_at, ord)`,
-    [
-      deckId,
-      Number(next),
-      cards.map((c) => c.id),
-      cards.map((c) => c.front),
-      cards.map((c) => c.back),
-      cards.map((c) => c.dueAt),
-    ],
-  );
+/** Колонки карточек как массивы для unnest: одна вставка на любое число карточек. */
+const UNNEST_CARDS = `unnest($3::uuid[], $4::text[], $5::text[], $6::smallint[], $7::float8[], $8::int[], $9::int[])
+  WITH ORDINALITY AS t(id, front, back, box, due_at, reviews, correct, ord)`;
+
+function cardArrays(cards: Card[]): unknown[] {
+  return [
+    cards.map((c) => c.id),
+    cards.map((c) => c.front),
+    cards.map((c) => c.back),
+    cards.map((c) => c.box),
+    cards.map((c) => c.dueAt),
+    cards.map((c) => c.reviews),
+    cards.map((c) => c.correct),
+  ];
 }
 
-export async function createDeck(db: Db, userId: string, name: string, drafts: CardDraft[], now = Date.now()): Promise<Deck> {
-  const deck: Deck = {
-    id: newId(),
-    name,
-    createdAt: now,
-    cards: drafts.map((d) => createCard(d, now)),
-  };
-  await db.query("INSERT INTO decks (id, user_id, name, created_at) VALUES ($1, $2, $3, $4)", [deck.id, userId, name, now]);
-  await insertCards(db, deck.id, deck.cards);
+/** Новая карточка или карточка с сохранённым прогрессом (перенос старых колод). */
+function toNewCard(input: CardInput, now: number): Card {
+  return { ...createCard({ front: input.front, back: input.back }, now), ...input.progress };
+}
+
+/** Создаёт колоду и её карточки одним SQL-запросом — атомарно, без «пустых» колод при ошибке. */
+export async function createDeck(db: Db, userId: string, name: string, inputs: CardInput[], now = Date.now()): Promise<Deck> {
+  const deck: Deck = { id: newId(), name, createdAt: now, cards: inputs.map((c) => toNewCard(c, now)) };
+  await db.query(
+    `WITH d AS (INSERT INTO decks (id, user_id, name, created_at) VALUES ($1, $2, $10, $11) RETURNING id)
+     INSERT INTO cards (id, deck_id, position, front, back, box, due_at, reviews, correct)
+     SELECT t.id, d.id, t.ord, t.front, t.back, t.box, t.due_at, t.reviews, t.correct FROM d, ${UNNEST_CARDS}`,
+    [deck.id, userId, ...cardArrays(deck.cards), name, now],
+  );
   return deck;
 }
 
@@ -112,8 +118,13 @@ export async function addCards(
   now = Date.now(),
 ): Promise<Card[] | null> {
   if (!(await ownsDeck(db, userId, deckId))) return null;
-  const cards = drafts.map((d) => createCard(d, now));
-  await insertCards(db, deckId, cards);
+  const cards = drafts.map((d) => toNewCard(d, now));
+  // Позиции продолжают нумерацию колоды; вставка — одним запросом.
+  await db.query(
+    `INSERT INTO cards (id, deck_id, position, front, back, box, due_at, reviews, correct)
+     SELECT t.id, $1, $2 + t.ord, t.front, t.back, t.box, t.due_at, t.reviews, t.correct FROM ${UNNEST_CARDS}`,
+    [deckId, await lastPosition(db, deckId), ...cardArrays(cards)],
+  );
   return cards;
 }
 
@@ -136,7 +147,11 @@ export async function deleteCard(db: Db, userId: string, deckId: string, cardId:
   return rows.length > 0;
 }
 
-/** Применяет ответ по Лейтнеру и засчитывает его в активность дня. */
+/**
+ * Применяет ответ по Лейтнеру и засчитывает его в активность дня.
+ * Запись условная (WHERE reviews = прежнее значение): если карточку параллельно
+ * обновил другой запрос, перечитываем её и пробуем снова, чтобы не потерять ответ.
+ */
 export async function reviewCard(
   db: Db,
   userId: string,
@@ -146,22 +161,25 @@ export async function reviewCard(
   day: string,
   now = Date.now(),
 ): Promise<Card | null> {
-  const rows = await db.query<CardRow>(
-    `SELECT ${CARD_COLUMNS} FROM cards c JOIN decks d ON d.id = c.deck_id
-     WHERE c.id = $1 AND c.deck_id = $2 AND d.user_id = $3`,
-    [cardId, deckId, userId],
-  );
-  if (!rows[0]) return null;
-  const card = applyReview(toCard(rows[0]), knew, now);
-  await db.query("UPDATE cards SET box = $2, due_at = $3, reviews = $4, correct = $5 WHERE id = $1", [
-    card.id,
-    card.box,
-    card.dueAt,
-    card.reviews,
-    card.correct,
-  ]);
-  await addActivity(db, userId, day, 1);
-  return card;
+  for (let attempt = 0; attempt < 3; attempt++) {
+    const rows = await db.query<CardRow>(
+      `SELECT ${CARD_COLUMNS} FROM cards c JOIN decks d ON d.id = c.deck_id
+       WHERE c.id = $1 AND c.deck_id = $2 AND d.user_id = $3`,
+      [cardId, deckId, userId],
+    );
+    if (!rows[0]) return null;
+    const before = toCard(rows[0]);
+    const card = applyReview(before, knew, now);
+    const updated = await db.query(
+      "UPDATE cards SET box = $2, due_at = $3, reviews = $4, correct = $5 WHERE id = $1 AND reviews = $6 RETURNING id",
+      [card.id, card.box, card.dueAt, card.reviews, card.correct, before.reviews],
+    );
+    if (updated.length > 0) {
+      await addActivity(db, userId, day, 1);
+      return card;
+    }
+  }
+  throw new Error("Карточку одновременно меняют несколько запросов. Попробуйте ещё раз.");
 }
 
 export async function resetProgress(db: Db, userId: string, deckId: string, now = Date.now()): Promise<boolean> {

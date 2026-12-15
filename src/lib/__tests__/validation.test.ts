@@ -76,3 +76,54 @@ describe("parseDeckFile", () => {
     expect(parseDeckFile(JSON.stringify(file)).ok).toBe(true);
   });
 });
+
+import { validateAnswerCount, validateCardList, validateDayKey, validateQuizCount } from "../validation";
+
+describe("validateCardList", () => {
+  it("validates every card and reports its number", () => {
+    expect(validateCardList("nope").ok).toBe(false);
+    expect(
+      validateCardList([
+        { front: "Q", back: "A" },
+        { front: "", back: "A" },
+      ]),
+    ).toEqual({
+      ok: false,
+      error: "Карточка 2: Заполните вопрос.",
+    });
+  });
+  it("keeps valid progress and rejects broken progress", () => {
+    const progress = { box: 3, dueAt: 1, reviews: 4, correct: 2 };
+    expect(validateCardList([{ front: "Q", back: "A", progress }])).toEqual({
+      ok: true,
+      value: [{ front: "Q", back: "A", progress }],
+    });
+    expect(validateCardList([{ front: "Q", back: "A", progress: { ...progress, box: 9 } }]).ok).toBe(false);
+    expect(validateCardList([{ front: "Q", back: "A", progress: { ...progress, correct: 5 } }]).ok).toBe(false);
+  });
+  it("limits the batch size", () => {
+    expect(validateCardList(Array.from({ length: 501 }, () => ({ front: "Q", back: "A" }))).ok).toBe(false);
+  });
+});
+
+describe("validateQuizCount", () => {
+  it("requires an integer between 1 and the deck size", () => {
+    expect(validateQuizCount("", 10)).toEqual({ ok: false, error: "Укажите, сколько вопросов будет в тесте." });
+    expect(validateQuizCount("11", 10).ok).toBe(false);
+    expect(validateQuizCount("1.5", 10).ok).toBe(false);
+    expect(validateQuizCount(" 4 ", 10)).toEqual({ ok: true, value: 4 });
+  });
+});
+
+describe("validateDayKey / validateAnswerCount", () => {
+  it("accepts only YYYY-MM-DD dates", () => {
+    expect(validateDayKey("2026-12-15").ok).toBe(true);
+    expect(validateDayKey("15.12.2026").ok).toBe(false);
+    expect(validateDayKey(20261215).ok).toBe(false);
+  });
+  it("accepts positive integer answer counts", () => {
+    expect(validateAnswerCount(150).ok).toBe(true);
+    expect(validateAnswerCount(0).ok).toBe(false);
+    expect(validateAnswerCount("5").ok).toBe(false);
+  });
+});

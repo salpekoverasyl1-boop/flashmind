@@ -1,6 +1,6 @@
-import { DAY_KEY_PATTERN } from "@/lib/activity";
 import { badRequest, notFound, readJson, requireUuid, withUser } from "@/lib/server/http";
 import { reviewCard } from "@/lib/server/repository";
+import { validateDayKey } from "@/lib/validation";
 
 /**
  * Ответ в режиме изучения. Тело: { knew: boolean, day: "YYYY-MM-DD" }.
@@ -11,9 +11,9 @@ export async function POST(request: Request, ctx: RouteContext<"/api/decks/[deck
     const { deckId, cardId } = await ctx.params;
     const body = await readJson(request);
     if (typeof body.knew !== "boolean") throw badRequest("Поле knew должно быть true или false.");
-    if (typeof body.day !== "string" || !DAY_KEY_PATTERN.test(body.day))
-      throw badRequest("Поле day должно быть датой YYYY-MM-DD.");
-    const card = await reviewCard(db, userId, requireUuid(deckId), requireUuid(cardId), body.knew, body.day);
+    const day = validateDayKey(body.day);
+    if (!day.ok) throw badRequest(day.error);
+    const card = await reviewCard(db, userId, requireUuid(deckId), requireUuid(cardId), body.knew, day.value);
     if (!card) throw notFound("Карточка");
     return card;
   });

@@ -16,7 +16,7 @@ export function newId(): string {
 }
 
 export function createCard(draft: CardDraft, now = Date.now()): Card {
-  return { id: newId(), ...draft, box: 1, dueAt: now, reviews: 0, correct: 0 };
+  return { id: newId(), front: draft.front, back: draft.back, box: 1, dueAt: now, reviews: 0, correct: 0 };
 }
 
 /**

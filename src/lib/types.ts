@@ -25,6 +25,14 @@ export interface CardDraft {
   back: string;
 }
 
+/** Прогресс изучения карточки — переносится при миграции старых колод. */
+export type CardProgress = Pick<Card, "box" | "dueAt" | "reviews" | "correct">;
+
+/** Карточка во входящем запросе: текст и, необязательно, сохранённый прогресс. */
+export interface CardInput extends CardDraft {
+  progress?: CardProgress;
+}
+
 /** Формат файла экспорта/импорта колоды (без прогресса изучения). */
 export interface DeckFile {
   app: "flashmind";
