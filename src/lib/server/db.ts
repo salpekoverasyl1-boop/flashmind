@@ -12,11 +12,24 @@ export class DbNotConfiguredError extends Error {
 }
 
 /**
+ * Строка подключения. Интеграция Neon на Vercel кладёт её в DATABASE_URL или POSTGRES_URL,
+ * а при выборе своего префикса — в <ПРЕФИКС>_DATABASE_URL / <ПРЕФИКС>_POSTGRES_URL.
+ */
+export function findDatabaseUrl(env: Record<string, string | undefined> = process.env): string | undefined {
+  if (env.DATABASE_URL) return env.DATABASE_URL;
+  if (env.POSTGRES_URL) return env.POSTGRES_URL;
+  const key = Object.keys(env)
+    .sort()
+    .find((k) => /_(DATABASE_URL|POSTGRES_URL)$/.test(k) && env[k]);
+  return key ? env[key] : undefined;
+}
+
+/**
  * Продакшн: Neon Postgres по DATABASE_URL (HTTP-драйвер, без пула соединений).
  * Локальная разработка без DATABASE_URL: встроенный Postgres PGlite в папке .pglite.
  */
 async function connect(): Promise<Db> {
-  const url = process.env.DATABASE_URL;
+  const url = findDatabaseUrl();
   if (url) {
     const { neon } = await import("@neondatabase/serverless");
     const sql = neon(url);
