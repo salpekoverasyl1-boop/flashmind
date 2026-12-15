@@ -1,6 +1,11 @@
 import { z } from "zod";
 import type { Deck } from "./types";
 
+/*
+ * Раньше колоды хранились в localStorage. Теперь данные живут в Neon Postgres,
+ * а этот модуль нужен только для разового переноса старых колод в базу.
+ */
+
 export const STORAGE_KEY = "flashmind.decks.v1";
 const BACKUP_KEY = `${STORAGE_KEY}.backup`;
 
@@ -25,7 +30,10 @@ const deckSchema = z.object({
  * Разбирает сохранённые данные. Повреждённая карточка или колода отбрасывается
  * по отдельности, чтобы одна ошибка не стёрла все колоды пользователя.
  */
-export function parseStoredDecks(raw: string): { decks: Deck[]; damaged: boolean } {
+export function parseStoredDecks(raw: string): {
+  decks: Deck[];
+  damaged: boolean;
+} {
   let data: unknown;
   try {
     data = JSON.parse(raw);
@@ -70,6 +78,15 @@ export function saveDecks(decks: Deck[]): void {
   try {
     window.localStorage.setItem(STORAGE_KEY, JSON.stringify(decks));
   } catch {
-    // Хранилище переполнено или запрещено — приложение продолжит работать в памяти.
+    // Хранилище переполнено или запрещено.
+  }
+}
+
+/** Удаляет старые локальные колоды после переноса в базу. */
+export function clearLocalDecks(): void {
+  try {
+    window.localStorage.removeItem(STORAGE_KEY);
+  } catch {
+    // Нечего удалять.
   }
 }

@@ -4,19 +4,32 @@ import { STORAGE_KEY, loadDecks, parseStoredDecks, saveDecks } from "../storage"
 
 class MemoryStorage {
   private data = new Map<string, string>();
-  getItem(k: string) { return this.data.get(k) ?? null; }
-  setItem(k: string, v: string) { this.data.set(k, v); }
+  getItem(k: string) {
+    return this.data.get(k) ?? null;
+  }
+  setItem(k: string, v: string) {
+    this.data.set(k, v);
+  }
 }
 
 beforeEach(() => {
-  (globalThis as { window?: unknown }).window = { localStorage: new MemoryStorage() };
+  (globalThis as { window?: unknown }).window = {
+    localStorage: new MemoryStorage(),
+  };
 });
 
 const goodCard = createCard({ front: "Q", back: "A" }, 0);
 
 describe("parseStoredDecks", () => {
   it("keeps valid decks and drops only the broken card", () => {
-    const raw = JSON.stringify([{ id: "d", name: "D", createdAt: 0, cards: [goodCard, { ...goodCard, box: 6 }] }]);
+    const raw = JSON.stringify([
+      {
+        id: "d",
+        name: "D",
+        createdAt: 0,
+        cards: [goodCard, { ...goodCard, box: 6 }],
+      },
+    ]);
     const { decks, damaged } = parseStoredDecks(raw);
     expect(damaged).toBe(true);
     expect(decks).toHaveLength(1);

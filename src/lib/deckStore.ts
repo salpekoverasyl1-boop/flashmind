@@ -1,45 +1,28 @@
-import { STORAGE_KEY, loadDecks, saveDecks } from "./storage";
+import { api } from "./client/api";
+import { createRemoteStore } from "./client/remoteStore";
+import { clearLocalDecks, loadDecks } from "./storage";
 import type { Deck } from "./types";
 
 /**
- * Маленькое внешнее хранилище для useSyncExternalStore:
- * держит колоды в памяти, синхронизирует их с localStorage и уведомляет подписчиков.
+ * Загружает колоды из базы. Если в базе пусто, а в браузере остались колоды
+ * из прошлой версии (localStorage), один раз переносит их на сервер.
  */
-const EMPTY: Deck[] = [];
-let decks: Deck[] | null = null;
-const listeners = new Set<() => void>();
-
-function notify() {
-  listeners.forEach((l) => l());
+async function loadWithMigration(): Promise<Deck[]> {
+  const decks = await api.listDecks();
+  const legacy = loadDecks();
+  if (decks.length > 0 || legacy.length === 0) return decks;
+  const migrated: Deck[] = [];
+  for (const deck of legacy) {
+    migrated.push(
+      await api.createDeck(
+        deck.name,
+        deck.cards.map(({ front, back }) => ({ front, back })),
+      ),
+    );
+  }
+  clearLocalDecks();
+  return migrated;
 }
 
-/** Изменения из другой вкладки: перечитываем localStorage, чтобы не затереть их старыми данными. */
-function handleStorage(e: StorageEvent) {
-  if (e.key !== STORAGE_KEY) return;
-  decks = loadDecks();
-  notify();
-}
-
-export function subscribe(listener: () => void): () => void {
-  if (listeners.size === 0 && typeof window !== "undefined") window.addEventListener("storage", handleStorage);
-  listeners.add(listener);
-  return () => {
-    listeners.delete(listener);
-    if (listeners.size === 0 && typeof window !== "undefined") window.removeEventListener("storage", handleStorage);
-  };
-}
-
-export function getSnapshot(): Deck[] {
-  if (decks === null) decks = loadDecks();
-  return decks;
-}
-
-export function getServerSnapshot(): Deck[] {
-  return EMPTY;
-}
-
-export function setDecks(update: (current: Deck[]) => Deck[]): void {
-  decks = update(getSnapshot());
-  saveDecks(decks);
-  notify();
-}
+/** Колоды пользователя (кеш данных из Neon). */
+export const deckStore = createRemoteStore<Deck[]>([], loadWithMigration);
