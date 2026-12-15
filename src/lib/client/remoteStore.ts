@@ -2,11 +2,10 @@
  * Клиентский кеш данных с сервера для useSyncExternalStore.
  * Загружает данные при первой подписке и уведомляет компоненты об изменениях.
  */
-/** `loadedAt` — когда данные пришли с сервера (0 — ещё не приходили). Нужен как «сейчас» для расчётов в рендере. */
 export type RemoteState<T> =
-  | { status: "loading"; data: T; loadedAt: number }
-  | { status: "ready"; data: T; loadedAt: number }
-  | { status: "error"; data: T; loadedAt: number; error: string };
+  | { status: "loading"; data: T }
+  | { status: "ready"; data: T }
+  | { status: "error"; data: T; error: string };
 
 export interface RemoteStore<T> {
   subscribe: (listener: () => void) => () => void;
@@ -18,22 +17,30 @@ export interface RemoteStore<T> {
 }
 
 export function createRemoteStore<T>(empty: T, load: () => Promise<T>): RemoteStore<T> {
-  const initial: RemoteState<T> = { status: "loading", data: empty, loadedAt: 0 };
+  const initial: RemoteState<T> = { status: "loading", data: empty };
   let state: RemoteState<T> = initial;
   let started = false;
+  let latestRequest = 0;
+  let version = 0; // растёт при каждом локальном изменении
   const listeners = new Set<() => void>();
   const notify = () => listeners.forEach((l) => l());
 
   async function reload() {
     started = true;
+    const request = ++latestRequest;
+    const versionAtStart = version;
     try {
       const data = await load();
-      state = { status: "ready", data, loadedAt: Date.now() };
+      if (request !== latestRequest) return; // пришёл ответ на устаревший запрос — есть более новый
+      // Пока шёл запрос, данные поменялись локально (например, создана колода) —
+      // ответ может их не содержать, поэтому загружаем заново.
+      if (version !== versionAtStart) return reload();
+      state = { status: "ready", data };
     } catch (error) {
+      if (request !== latestRequest) return;
       state = {
         status: "error",
         data: state.data,
-        loadedAt: state.loadedAt,
         error: error instanceof Error ? error.message : "Не удалось загрузить данные.",
       };
     }
@@ -49,6 +56,7 @@ export function createRemoteStore<T>(empty: T, load: () => Promise<T>): RemoteSt
     getSnapshot: () => state,
     getServerSnapshot: () => initial,
     update(change) {
+      version += 1;
       state = { ...state, data: change(state.data) };
       notify();
     },

@@ -1,4 +1,4 @@
-import type { Activity, Card, CardDraft, Deck } from "../types";
+import type { Activity, Card, CardDraft, CardInput, Deck } from "../types";
 
 /** Ошибка API с текстом, который можно показать пользователю. */
 export class ApiError extends Error {}
@@ -27,10 +27,10 @@ const cardUrl = (deckId: string, cardId: string) => `${deckUrl(deckId)}/cards/${
 /** Типизированные вызовы серверного API. */
 export const api = {
   listDecks: () => request<Deck[]>("GET", "/api/decks"),
-  createDeck: (name: string, cards: CardDraft[] = []) => request<Deck>("POST", "/api/decks", { name, cards }),
+  createDeck: (name: string, cards: CardInput[] = []) => request<Deck>("POST", "/api/decks", { name, cards }),
   renameDeck: (deckId: string, name: string) => request<{ id: string; name: string }>("PATCH", deckUrl(deckId), { name }),
   deleteDeck: (deckId: string) => request<void>("DELETE", deckUrl(deckId)),
-  addCards: (deckId: string, cards: CardDraft[]) => request<Card[]>("POST", `${deckUrl(deckId)}/cards`, { cards }),
+  addCards: (deckId: string, cards: CardInput[]) => request<Card[]>("POST", `${deckUrl(deckId)}/cards`, { cards }),
   editCard: (deckId: string, cardId: string, draft: CardDraft) => request<Card>("PATCH", cardUrl(deckId, cardId), draft),
   deleteCard: (deckId: string, cardId: string) => request<void>("DELETE", cardUrl(deckId, cardId)),
   reviewCard: (deckId: string, cardId: string, knew: boolean, day: string) =>
