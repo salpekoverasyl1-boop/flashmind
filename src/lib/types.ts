@@ -47,6 +47,23 @@ export interface GenerateResponse {
   source: "ai" | "local";
 }
 
-export type ValidationResult<T> =
-  | { ok: true; value: T }
-  | { ok: false; error: string };
+/** Число ответов по дням: { "2026-12-15": 12 }. */
+export type Activity = Record<string, number>;
+
+export interface QuizQuestion {
+  cardId: string;
+  question: string;
+  answer: string;
+  options: string[];
+}
+
+/** Готовая колода из встроенной библиотеки. */
+export interface LibraryDeck {
+  slug: string;
+  name: string;
+  subject: string;
+  description: string;
+  cards: CardDraft[];
+}
+
+export type ValidationResult<T> = { ok: true; value: T } | { ok: false; error: string };
