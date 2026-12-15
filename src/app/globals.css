@@ -59,3 +59,16 @@ body {
 @media (prefers-reduced-motion: reduce) {
   .flip-inner { transition: none; }
 }
+
+/* Главная: стопка карточек один раз раскладывается веером при загрузке. */
+.hero-card { transform-origin: 50% 120%; animation: fan-out 0.9s cubic-bezier(0.2, 0.8, 0.2, 1) both; }
+.hero-card-1 { --fan: -2deg; --shift: 0px; animation-delay: 0.3s; }
+.hero-card-2 { --fan: 6deg; --shift: 18px; animation-delay: 0.15s; }
+.hero-card-3 { --fan: -9deg; --shift: -14px; }
+@keyframes fan-out {
+  from { transform: rotate(0deg) translateY(12px); opacity: 0; }
+  to { transform: rotate(var(--fan)) translateX(var(--shift)); opacity: 1; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .hero-card { animation: none; transform: rotate(var(--fan)) translateX(var(--shift)); }
+}
